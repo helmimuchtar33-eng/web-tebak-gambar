@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Game Tebak Gambar — Trivenatic</title>
+  <style>
+    :root{
+      --bg:#f5f8ff;
+      --card:#ffffff;
+      --accent:#3b82f6;
+      --muted:#6b7280;
+      --success:#10b981;
+      --danger:#ef4444;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: linear-gradient(180deg,var(--bg),#e9f0ff);
+      color:#0f172a;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+    .container{
+      width:100%;
+      max-width:880px;
+      background:var(--card);
+      border-radius:16px;
+      box-shadow:0 10px 30px rgba(2,6,23,0.08);
+      overflow:hidden;
+    }
+    header{
+      padding:18px 24px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      background:linear-gradient(90deg,rgba(59,130,246,0.08),rgba(59,130,246,0.03));
+    }
+    header h1{margin:0;font-size:20px}
+    .pill{background:var(--glass);padding:8px 12px;border-radius:999px;font-size:14px;color:var(--muted)}
+
+    main{padding:28px;display:grid;grid-template-columns:1fr 320px;gap:20px}
+    .card{
+      background:white;border-radius:12px;padding:22px;
+      box-shadow:0 6px 18px rgba(2,6,23,0.06);
+    }
+    .image-area{
+      height:320px;display:flex;align-items:center;justify-content:center;
+      font-size:140px;user-select:none;
+    }
+    .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+    .choice{padding:12px;border-radius:10px;border:1px solid rgba(15,23,42,0.06);
+      cursor:pointer;background:white;text-align:center;font-weight:600}
+    .choice.disabled{opacity:0.6;cursor:default}
+    .choice.correct{border-color:var(--success);background:rgba(16,185,129,0.1)}
+    .choice.wrong{border-color:var(--danger);background:rgba(239,68,68,0.1)}
+
+    .btn{padding:10px 12px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+    .btn.primary{background:var(--accent);color:white}
+    .btn.ghost{background:transparent;border:1px solid rgba(15,23,42,0.06)}
+
+    .progress{height:10px;background:#eef2ff;border-radius:999px;overflow:hidden}
+    .progress i{display:block;height:100%;background:var(--accent);width:0%}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Tebak Gambar 🎯</h1>
+      <div class="pill" id="score">Skor: 0</div>
+      <div class="pill" id="round">Babak: 0 / 8</div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="image-area" id="imageArea">🐱</div>
+        <div class="choices" id="choices"></div>
+        <p style="font-size:14px;color:#6b7280;margin-top:12px">Waktu: <span id="timer">--</span></p>
+      </section>
+
+      <aside class="card">
+        <select id="mode" style="width:100%;padding:8px;border-radius:8px">
+          <option value="classic">Classic (8 soal)</option>
+          <option value="endless">Endless</option>
+        </select>
+        <div class="progress" style="margin-top:12px"><i id="progressBar"></i></div>
+        <button class="btn primary" id="startBtn" style="margin-top:12px">Mulai</button>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const QUESTIONS = [
+      {img: '🐱', answer: 'Kucing', options: ['Anjing','Kucing','Ikan','Burung']},
+      {img: '🍎', answer: 'Apel', options: ['Apel','Pisang','Mangga','Jeruk']},
+      {img: '🚗', answer: 'Mobil', options: ['Motor','Sepeda','Mobil','Pesawat']},
+      {img: '⚽', answer: 'Bola', options: ['Batu','Bola','Buku','Pensil']},
+      {img: '🐟', answer: 'Ikan', options: ['Ikan','Ayam','Sapi','Kucing']},
+      {img: '🍰', answer: 'Kue', options: ['Roti','Kue','Sayur','Keju']}
+    ];
+
+    let round=0, score=0, pool=[], current=null;
+
+    const imageArea=document.getElementById("imageArea");
+    const choicesEl=document.getElementById("choices");
+    const scoreEl=document.getElementById("score");
+    const roundEl=document.getElementById("round");
+    const startBtn=document.getElementById("startBtn");
+    const mode=document.getElementById("mode");
+    const bar=document.getElementById("progressBar");
+
+    function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+    function startGame(){
+      score=0; round=0;
+      pool=shuffle([...QUESTIONS]);
+      nextQuestion();
+      startBtn.disabled=true;
+    }
+
+    function nextQuestion(){
+      if(round>=8 && mode.value==='classic'){ endGame(); return }
+      if(pool.length===0) pool=shuffle([...QUESTIONS]);
+      current = pool.pop();
+      round++;
+      render();
+    }
+
+    function render(){
+      imageArea.textContent=current.img;
+      choicesEl.innerHTML='';
+      shuffle([...current.options]).forEach(o=>{
+        const b=document.createElement("button");
+        b.className="choice"; b.textContent=o;
+        b.onclick=()=>select(o,b);
+        choicesEl.appendChild(b);
+      });
+      scoreEl.textContent=`Skor: ${score}`;
+      roundEl.textContent=`Babak: ${round} / 8`;
+      bar.style.width=`${round/8*100}%`;
+    }
+
+    function select(option,btn){
+      document.querySelectorAll(".choice").forEach(x=>x.classList.add("disabled"));
+      if(option===current.answer){ btn.classList.add("correct"); score+=10; }
+      else{ btn.classList.add("wrong"); score=Math.max(0,score-3); }
+      setTimeout(nextQuestion,900);
+    }
+
+    function endGame(){
+      startBtn.disabled=false;
+      alert(`Permainan selesai! Skor kamu: ${score}`);
+    }
+
+    startBtn.onclick=startGame;
+  </script>
+</body>
+</html>
